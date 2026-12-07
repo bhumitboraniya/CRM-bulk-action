@@ -63,10 +63,12 @@ The final source and lockfile ran from an isolated temporary directory using a f
 | `Invoke-WebRequest http://127.0.0.1:53001/dashboard/` and live browser smoke | 0 | Workstation dashboard returned HTTP 200. PostgreSQL and Redis reported reachable. Chrome rendered a completed demo action with measured processing time, processing rate, and its expected failed-item log. |
 | Read back the candidate's 2,000-contact dashboard run through the action list and batch diagnostics | 0 | `COMPLETED`, 2,000 successful, 0 failed, 0 skipped, 0 remaining, and 4/4 batches finished. Durable timestamps show 1,322 ms from creation to completion, including 893 ms from snapshot to completion. |
 
-## Hosted Docker verification prepared on December 7, 2026
+## Hosted Docker verification on December 7, 2026
 
 | Check | Exit | Observed |
 |---|---:|---|
 | Parse [the workflow](.github/workflows/ci.yml) with `js-yaml` and run `bash -n` on its command blocks | 0 | The backend and Compose jobs, push and manual triggers, and all 12 Bash command blocks passed local validation. |
 | `docker-compose -f compose.yaml config --quiet` with the CI project name and dashboard settings | 0 | The configuration passed. The API, migration job, and worker share the image, and successful migrations gate API startup. |
-| Docker Compose smoke and hosted backend regression | NOT RUN | The local Windows machine lacks the engine. On GitHub, check the `Verify backend` workflow for both successful jobs before recording these checks as passed. |
+| First hosted run | 1 | Backend regression passed. Compose built the image and applied migrations. Its first health probe hit a connection reset during API startup and exited 56. [First run](https://github.com/bhumitboraniya/CRM-bulk-action/actions/runs/47811092019) |
+| Local readiness regression after the workflow fix | 0 | A test HTTP server dropped the first connection. The updated readiness probe retried and received a successful response on the second request. |
+| Hosted backend regression and Docker Compose smoke on `dbc8f15` | PASS | Both jobs passed. Compose built and started the stack, applied migrations, checked health and the dashboard, seeded 100 synthetic contacts, and ran the end-to-end bulk-update demo. [Passing run](https://github.com/bhumitboraniya/CRM-bulk-action/actions/runs/47811910690) |

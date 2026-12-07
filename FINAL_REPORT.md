@@ -19,9 +19,10 @@ The Shipmnts Bulk Action Platform passed the local release gates using a clean c
 | Final demo, Postman and graceful shutdown | PASS | Newman passed 40 assertions across 20 requests. Demo reconciled three successful updates and one expected missing ID. The API and worker exited gracefully. |
 | Clean-copy throughput smoke | PASS | Two workers split four batches and reconciled 2,000 contacts in 2.059 s at the standard cap. |
 | Local publication hygiene | PASS | Release source hashes matched, Markdown links resolved, and temporary Git ignore checks excluded the assignment and generated files. |
-| Docker engine build and container startup | BLOCKED LOCALLY | The Windows host lacks Docker Engine and WSL. Portable Compose passed configuration validation. The hosted `Docker Compose smoke` job is configured to build the image, start services, and verify a bulk update. |
-| Hosted CI execution | NOT RUN | The workflow has separate backend regression and Docker Compose smoke jobs. Push the workflow with the project and check both results in GitHub Actions. |
-| GitHub and Loom publication | Candidate-only | Local files and a recording script are in the workspace. Follow [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md). |
+| Docker engine build and container startup | PASS on hosted Linux | The hosted job built the image, started the stack, applied migrations, checked the dashboard, and ran a verified bulk update. [Compose job](https://github.com/bhumitboraniya/CRM-bulk-action/actions/runs/47811910690/job/146604203107) |
+| Hosted CI execution | PASS | The backend regression and Compose smoke jobs passed on commit `dbc8f15`. [GitHub Actions run](https://github.com/bhumitboraniya/CRM-bulk-action/actions/runs/47811910690) |
+| GitHub publication | PASS | The assignment is published on [the repository's main branch](https://github.com/bhumitboraniya/CRM-bulk-action). |
+| Loom recording and submission | Candidate-only | A recording script and submission checklist are in the repository. Follow [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md). |
 
 ## Design and limitations
 
@@ -31,4 +32,4 @@ The Shipmnts Bulk Action Platform passed the local release gates using a clean c
 - The 100,000-contact benchmark used a higher test-only cap. The one-million-contact strategy is a design target. Review the measured scope and latency caveats in [BENCHMARK.md](BENCHMARK.md).
 - Cancellation, linked retry, dry run and metrics were omitted from the stretch scope. The risk review and repairs are in [SELF_REVIEW.md](SELF_REVIEW.md).
 
-Exact commands and exit results are in [VERIFICATION.md](VERIFICATION.md). The [README](README.md) contains setup and API usage, and [LOOM_SCRIPT.md](LOOM_SCRIPT.md) supplies the walkthrough. The candidate should confirm permitted AI use, run Compose on a Docker-capable recording machine, and follow [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md) for repository publication, recording, access checks, and email.
+Exact commands and exit results are in [VERIFICATION.md](VERIFICATION.md). The [README](README.md) contains setup and API usage, and [LOOM_SCRIPT.md](LOOM_SCRIPT.md) supplies the walkthrough. The candidate confirmed permitted AI use and can record using the verified Windows setup. The remaining recording, access, and email steps are in [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md).
