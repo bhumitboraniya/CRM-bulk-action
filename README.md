@@ -1,6 +1,6 @@
 # Shipmnts Bulk Action Platform
 
-An API-only CRM service for applying multi-field updates to contacts in the background. It supports account-scoped selection, status and progress polling, per-contact outcomes, email deduplication, and scheduled execution. The API and workers share a TypeScript codebase using NestJS, PostgreSQL/Prisma, and Redis/BullMQ.
+A CRM service for applying multi-field updates to contacts in the background, with an API and an optional local dashboard. It supports account-scoped selection, status and progress polling, per-contact outcomes, email deduplication, and scheduled execution. The API and workers share a TypeScript codebase using NestJS, PostgreSQL/Prisma, and Redis/BullMQ.
 
 ## Run locally with Docker Compose
 
@@ -37,6 +37,26 @@ npm run start:worker
 Set `DEMO_DASHBOARD=1` in your local `.env` and restart the API. Open `http://127.0.0.1:3000/dashboard/` using your configured API port. For Compose, use the same flag before starting the API service. Keep the dashboard on a trusted local network with synthetic demo data.
 
 The dashboard submits the same bulk update requests as Postman, refreshes action status and batch counts, shows rolling account quota and service connectivity, and lets you filter logs and inspect contacts. Processing time and average processing rate use the interval from snapshot creation to completion or the latest refresh. The batch view reports durable claim state. Redis reachability describes the API's connection to Redis. With the dashboard enabled, the two diagnostic reads are `GET /dashboard/monitor` and `GET /dashboard/actions/:id/batches`. Both use the same demo account header as the assignment API. The API and Postman workflows remain available with the dashboard disabled.
+
+### Recorded dashboard scenarios
+
+These silent MP4s show live dashboard runs using synthetic contacts. The scheduling and rate-limit clips cut the wait between the recorded states.
+
+| Recording | What to watch for |
+| --- | --- |
+| [Service readiness and contact paging](videos/01-readiness-and-contact-pages.mp4) | API, PostgreSQL, and Redis connectivity. Contact selection persists across pages. |
+| [Multi-field update](videos/02-multi-field-update.mp4) | Select two contacts and change their name, email, age, and status in one action. |
+| [2,000-contact bulk update](videos/03-bulk-update-and-log-paging.mp4) | Apply a filter to the account, verify four completed batches, and page through per-contact logs. |
+| [Partial failure and error logs](videos/04-partial-failure-and-error-logs.mp4) | One update succeeds and a missing ID produces a `NOT_FOUND` outcome. |
+| [Form validation](videos/05-validation-errors.mp4) | The dashboard rejects a request with no fields to update, an invalid UUID, and a reversed age range. |
+| [Empty selection and clearing an email](videos/06-empty-selection-and-clear-email.mp4) | A filter with zero matches completes at 100%. A separate update clears a contact's email. |
+| [Email deduplication and exact filtering](videos/07-deduplication-and-precise-filter.mp4) | One contact per email is updated. A follow-up action matches a specific status and age. |
+| [Scheduled execution](videos/08-scheduled-update.mp4) | An action remains scheduled before its start time and completes after it becomes due. |
+| [Account isolation](videos/09-account-isolation.mp4) | Switching accounts changes the contacts and action history shown in the dashboard. |
+| [Rate-limit deferral and recovery](videos/10-rate-limit-deferral.mp4) | A 10,500-contact action pauses its last 500 attempts at quota, then resumes when capacity returns. |
+| [Action history paging](videos/11-action-history-pagination.mp4) | Move between action pages and reopen an earlier completed bulk update. |
+
+The [Postman collection](postman/Shipmnts.postman_collection.json) covers direct API requests.
 
 ## API
 

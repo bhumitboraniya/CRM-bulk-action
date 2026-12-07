@@ -10,6 +10,7 @@ coverage/
 *.log
 
 # Local planning, recording, and submission notes
+/documents/
 /AGENTS.md
 /ANTIGRAVITY_REVIEW.md
 /DECISIONS.md
