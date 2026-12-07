@@ -1,0 +1,10 @@
+# Private assignment source, retained locally for agent context
+/spec/assignment.pdf
+/spec/assignment.txt
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+*.log

@@ -1,0 +1,766 @@
+{
+  "info": {
+    "name": "Shipmnts Bulk Action Platform",
+    "description": "Run against a local synthetic seed with the API and worker started. The demo account needs at least three visible contacts, including two unique emails aged 18–65. Use the Collection Runner or Newman with a short request delay for stats polling. The scheduled request adds a job due in one hour.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Check readiness",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/health"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"API is ready\", () => pm.expect(pm.response.json().status).to.equal(\"ok\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List seeded contacts",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "x-account-id",
+            "value": "{{accountId}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/contacts?limit=2"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const page = pm.response.json();",
+              "pm.test(\"Page has items and a cursor field\", () => {",
+              "  pm.expect(page.items).to.be.an(\"array\");",
+              "  pm.expect(page).to.have.property(\"nextCursor\");",
+              "});",
+              "pm.test(\"Seed at least three visible contacts before running this collection\", () => {",
+              "  pm.expect(page.items).to.have.lengthOf(2);",
+              "  pm.expect(page.nextCursor).to.be.a(\"string\").and.not.empty;",
+              "});",
+              "pm.collectionVariables.set(\"contactId\", page.items[0].id);",
+              "pm.collectionVariables.set(\"firstContactIds\", JSON.stringify(page.items.map(item => item.id)));",
+              "pm.collectionVariables.set(\"contactCursor\", page.nextCursor);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read the next contact page",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "x-account-id",
+            "value": "{{accountId}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/contacts?limit=2&cursor={{contactCursor}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const page = pm.response.json();",
+              "pm.test(\"Page has items and a cursor field\", () => {",
+              "  pm.expect(page.items).to.be.an(\"array\");",
+              "  pm.expect(page).to.have.property(\"nextCursor\");",
+              "});",
+              "const firstIds = JSON.parse(pm.collectionVariables.get(\"firstContactIds\"));",
+              "pm.test(\"The second contact page does not repeat the first\", () => {",
+              "  pm.expect(page.items).not.to.be.empty;",
+              "  pm.expect(page.items.every(item => !firstIds.includes(item.id))).to.equal(true);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Create a filtered bulk update",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "x-account-id",
+            "value": "{{accountId}}",
+            "type": "text"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{idempotencyKey}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"entity\": \"contact\",\n  \"action\": \"update\",\n  \"selection\": {\n    \"filter\": {\n      \"minAge\": 18,\n      \"maxAge\": 65\n    }\n  },\n  \"changes\": {\n    \"name\": \"Postman Demo Contact\",\n    \"age\": 31,\n    \"status\": \"ACTIVE\"\n  },\n  \"deduplicateByEmail\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/bulk-actions"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"idempotencyKey\", \"postman-\" + pm.variables.replaceIn(\"{{$guid}}\"));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 202\", () => pm.response.to.have.status(202));",
+              "const action = pm.response.json();",
+              "pm.test(\"Accepted an action with an ID\", () => pm.expect(action.id).to.be.a(\"string\").and.not.empty);",
+              "pm.collectionVariables.set(\"actionId\", action.id);",
+              "pm.collectionVariables.set(\"pollDeadline\", String(Date.now() + 30000));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Replay the same create",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "x-account-id",
+            "value": "{{accountId}}",
+            "type": "text"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{idempotencyKey}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"entity\": \"contact\",\n  \"action\": \"update\",\n  \"selection\": {\n    \"filter\": {\n      \"minAge\": 18,\n      \"maxAge\": 65\n    }\n  },\n  \"changes\": {\n    \"name\": \"Postman Demo Contact\",\n    \"age\": 31,\n    \"status\": \"ACTIVE\"\n  },\n  \"deduplicateByEmail\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/bulk-actions"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 202\", () => pm.response.to.have.status(202));",
+              "pm.test(\"Replay returns the original action\", () => pm.expect(pm.response.json().id).to.equal(pm.collectionVariables.get(\"actionId\")));",
+              "pm.test(\"Replay is identified in a header\", () => pm.expect(pm.response.headers.get(\"x-idempotent-replay\")).to.equal(\"true\"));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject a changed request with the same key",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "x-account-id",
+            "value": "{{accountId}}",
+            "type": "text"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{idempotencyKey}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"entity\": \"contact\",\n  \"action\": \"update\",\n  \"selection\": {\n    \"filter\": {\n      \"minAge\": 18,\n      \"maxAge\": 65\n    }\n  },\n  \"changes\": {\n    \"name\": \"Postman Demo Contact\",\n    \"age\": 32,\n    \"status\": \"ACTIVE\"\n  },\n  \"deduplicateByEmail\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/bulk-actions"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 409\", () => pm.response.to.have.status(409));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "List bulk actions",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "x-account-id",
+            "value": "{{accountId}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/bulk-actions?limit=10"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const page = pm.response.json();",
+              "pm.test(\"Page has items and a cursor field\", () => {",
+              "  pm.expect(page.items).to.be.an(\"array\");",
+              "  pm.expect(page).to.have.property(\"nextCursor\");",
+              "});",
+              "pm.test(\"List includes the action just created\", () => pm.expect(page.items.some(item => item.id === pm.collectionVariables.get(\"actionId\"))).to.equal(true));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read action detail",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "x-account-id",
+            "value": "{{accountId}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/bulk-actions/{{actionId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Detail refers to the requested action\", () => pm.expect(pm.response.json().id).to.equal(pm.collectionVariables.get(\"actionId\")));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Poll action stats",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "x-account-id",
+            "value": "{{accountId}}",
+            "type": "text"
+          }
+        ],
+        "description": "In the Collection Runner or Newman this request repeats until a terminal status or a 30-second deadline. When sending requests individually, resend until the action is terminal.",
+        "url": "{{baseUrl}}/bulk-actions/{{actionId}}/stats"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const stats = pm.response.json();",
+              "const terminal = [\"COMPLETED\", \"COMPLETED_WITH_ERRORS\", \"FAILED\"].includes(stats.status);",
+              "pm.test(\"Processed count reconciles\", () => pm.expect(stats.processed).to.equal(stats.success + stats.failed + stats.skipped));",
+              "if (!terminal && Date.now() < Number(pm.collectionVariables.get(\"pollDeadline\"))) {",
+              "  pm.execution.setNextRequest(pm.info.requestName);",
+              "} else {",
+              "  pm.test(\"Seeded update completes with expected counts\", () => {",
+              "    pm.expect(stats.status).to.equal(\"COMPLETED\");",
+              "    pm.expect(stats.success).to.be.above(1);",
+              "    pm.expect(stats.failed).to.equal(0);",
+              "    pm.expect(stats.remaining).to.equal(0);",
+              "    pm.expect(stats.total).to.equal(stats.processed);",
+              "    pm.expect(stats.progress).to.equal(100);",
+              "  });",
+              "}"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read terminal progress stream",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "x-account-id", "value": "{{accountId}}", "type": "text" },
+          { "key": "Accept", "value": "text/event-stream", "type": "text" }
+        ],
+        "description": "Run after the stats poll has completed, so the stream emits the terminal snapshot and closes.",
+        "url": "{{baseUrl}}/bulk-actions/{{actionId}}/events"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"Returns a progress event stream\", () => {",
+              "  pm.response.to.have.status(200);",
+              "  pm.expect(pm.response.headers.get(\"Content-Type\")).to.include(\"text/event-stream\");",
+              "});",
+              "pm.test(\"Emits the terminal snapshot\", () => {",
+              "  const body = pm.response.text();",
+              "  pm.expect(body).to.include(\"event: progress\");",
+              "  const data = body.split(/\\r?\\n/).find(line => line.startsWith(\"data: \"));",
+              "  const snapshot = JSON.parse(data.slice(6));",
+              "  pm.expect(snapshot.status).to.equal(\"COMPLETED\");",
+              "  pm.expect(snapshot.progress).to.equal(100);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read filtered success logs",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "x-account-id",
+            "value": "{{accountId}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/bulk-actions/{{actionId}}/logs?limit=1&status=SUCCESS"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const page = pm.response.json();",
+              "pm.test(\"Page has items and a cursor field\", () => {",
+              "  pm.expect(page.items).to.be.an(\"array\");",
+              "  pm.expect(page).to.have.property(\"nextCursor\");",
+              "});",
+              "pm.test(\"The first page has one successful outcome\", () => {",
+              "  pm.expect(page.items).to.have.lengthOf(1);",
+              "  pm.expect(page.items[0].status).to.equal(\"SUCCESS\");",
+              "  pm.expect(page.nextCursor).to.be.a(\"string\").and.not.empty;",
+              "});",
+              "pm.collectionVariables.set(\"firstLog\", JSON.stringify(page.items[0]));",
+              "pm.collectionVariables.set(\"logCursor\", page.nextCursor);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read the next success-log page",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "x-account-id",
+            "value": "{{accountId}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/bulk-actions/{{actionId}}/logs?limit=1&status=SUCCESS&cursor={{logCursor}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const page = pm.response.json();",
+              "pm.test(\"Page has items and a cursor field\", () => {",
+              "  pm.expect(page.items).to.be.an(\"array\");",
+              "  pm.expect(page).to.have.property(\"nextCursor\");",
+              "});",
+              "pm.test(\"The next success outcome differs from the first\", () => {",
+              "  pm.expect(page.items).to.have.lengthOf(1);",
+              "  pm.expect(page.items[0].status).to.equal(\"SUCCESS\");",
+              "  pm.expect(page.items[0]).not.to.deep.equal(JSON.parse(pm.collectionVariables.get(\"firstLog\")));",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject an invalid log filter",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "x-account-id",
+            "value": "{{accountId}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/bulk-actions/{{actionId}}/logs?status=INVALID"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Deny another account’s action",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "x-account-id",
+            "value": "{{otherAccountId}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/bulk-actions/{{actionId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject an unsupported update field",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "x-account-id",
+            "value": "{{accountId}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"entity\": \"contact\",\n  \"action\": \"update\",\n  \"selection\": {\n    \"filter\": {\n      \"minAge\": 18,\n      \"maxAge\": 65\n    }\n  },\n  \"changes\": {\n    \"accountId\": \"{{otherAccountId}}\"\n  },\n  \"deduplicateByEmail\": true\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/bulk-actions"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject an invalid contact limit",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "x-account-id",
+            "value": "{{accountId}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/contacts?limit=0"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject an invalid list cursor",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "x-account-id",
+            "value": "{{accountId}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/bulk-actions?cursor=not-a-cursor"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Schedule an explicit contact update",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "x-account-id",
+            "value": "{{accountId}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"entity\": \"contact\",\n  \"action\": \"update\",\n  \"selection\": {\n    \"ids\": [\n      \"{{contactId}}\"\n    ]\n  },\n  \"changes\": {\n    \"status\": \"ACTIVE\"\n  },\n  \"scheduledAt\": \"{{scheduledAt}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/bulk-actions"
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"scheduledAt\", new Date(Date.now() + 60 * 60 * 1000).toISOString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 202\", () => pm.response.to.have.status(202));",
+              "const action = pm.response.json();",
+              "pm.test(\"Future action is stored as scheduled\", () => {",
+              "  pm.expect(action.status).to.equal(\"SCHEDULED\");",
+              "  pm.expect(new Date(action.scheduledAt).getTime()).to.equal(new Date(pm.collectionVariables.get(\"scheduledAt\")).getTime());",
+              "});",
+              "pm.collectionVariables.set(\"scheduledActionId\", action.id);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Read future action stats",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "x-account-id",
+            "value": "{{accountId}}",
+            "type": "text"
+          }
+        ],
+        "url": "{{baseUrl}}/bulk-actions/{{scheduledActionId}}/stats"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "pm.test(\"Future action has not started\", () => {",
+              "  const stats = pm.response.json();",
+              "  pm.expect(stats.status).to.equal(\"SCHEDULED\");",
+              "  pm.expect(stats.processed).to.equal(0);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "Reject a schedule without a UTC offset",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "x-account-id",
+            "value": "{{accountId}}",
+            "type": "text"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json",
+            "type": "text"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"entity\": \"contact\",\n  \"action\": \"update\",\n  \"selection\": {\n    \"ids\": [\n      \"{{contactId}}\"\n    ]\n  },\n  \"changes\": {\n    \"status\": \"ACTIVE\"\n  },\n  \"scheduledAt\": \"2027-01-01T10:00:00\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        },
+        "url": "{{baseUrl}}/bulk-actions"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 400\", () => pm.response.to.have.status(400));"
+            ]
+          }
+        }
+      ]
+    }
+  ],
+  "variable": [
+    {
+      "key": "actionId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "scheduledActionId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "contactId",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "contactCursor",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "firstContactIds",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "firstLog",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "logCursor",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "idempotencyKey",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "pollDeadline",
+      "value": "",
+      "type": "string"
+    },
+    {
+      "key": "scheduledAt",
+      "value": "",
+      "type": "string"
+    }
+  ]
+}

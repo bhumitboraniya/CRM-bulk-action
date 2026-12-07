@@ -1,0 +1,16 @@
+**
+!package.json
+!package-lock.json
+!prisma
+!prisma/**
+!src
+!src/**
+!scripts
+!scripts/**
+!dashboard
+!dashboard/**
+!tsconfig*.json
+!nest-cli.json
+**/.env
+**/.env.*
+**/*.log

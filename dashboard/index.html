@@ -1,0 +1,156 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Monitor and manage Shipmnts bulk contact updates.">
+  <title>Bulk Actions · Shipmnts</title>
+  <link rel="stylesheet" href="./styles.css">
+  <script defer src="./app.js"></script>
+</head>
+<body>
+  <div class="shell">
+    <aside class="sidebar">
+      <div class="brand"><span class="brand-mark" aria-hidden="true"><i></i><i></i><i></i></span><div>Shipmnts<small>Bulk operations</small></div></div>
+      <nav aria-label="Workspace">
+        <button class="nav-item active" type="button" data-view="actions" aria-current="page"><span class="nav-icon" aria-hidden="true">▤</span> Bulk actions</button>
+        <button class="nav-item" type="button" data-view="contacts"><span class="nav-icon" aria-hidden="true">▥</span> Contacts</button>
+      </nav>
+      <div class="status-box">
+        <h2>System status</h2>
+        <dl>
+          <div><dt>API</dt><dd id="health-api" class="service">Checking</dd></div>
+          <div><dt>PostgreSQL</dt><dd id="health-postgres" class="service">Checking</dd></div>
+          <div><dt>Redis connection</dt><dd id="health-redis" class="service">Checking</dd></div>
+        </dl>
+      </div>
+    </aside>
+
+    <main>
+      <header class="topbar">
+        <span id="breadcrumb"><span class="crumb-root">Workspace <span class="sep">/</span></span> Bulk actions</span>
+        <div class="top-controls">
+          <span id="sync-label" class="sync"><i aria-hidden="true"></i><span>Connecting</span></span>
+          <button class="account-button" id="account-open" type="button"><span class="avatar" aria-hidden="true">D</span><span id="account-label">Demo account</span><span class="chevron" aria-hidden="true">⌄</span></button>
+        </div>
+      </header>
+      <div class="content">
+        <p id="page-alert" class="notice" role="status" hidden></p>
+        <section id="actions-view" aria-labelledby="actions-title">
+          <div class="page-heading">
+            <div><h1 id="actions-title">Bulk actions</h1><p>Manage and monitor updates across your contacts.</p></div>
+            <div class="heading-buttons">
+              <button type="button" class="button secondary" id="refresh-actions"><span aria-hidden="true">↻</span> Refresh</button>
+              <button type="button" class="button primary" id="new-action"><span aria-hidden="true">＋</span> New bulk action</button>
+            </div>
+          </div>
+          <div class="metrics" aria-label="Action totals">
+            <article class="metric"><span class="metric-icon blue" aria-hidden="true">↻</span><div><span>In progress</span><strong id="metric-active">—</strong></div></article>
+            <article class="metric"><span class="metric-icon violet" aria-hidden="true">◷</span><div><span>Scheduled</span><strong id="metric-scheduled">—</strong></div></article>
+            <article class="metric"><span class="metric-icon green" aria-hidden="true">✓</span><div><span>Completed</span><strong id="metric-completed">—</strong></div></article>
+            <article class="metric"><span class="metric-icon amber" aria-hidden="true">!</span><div><span>With errors</span><strong id="metric-errors">—</strong></div></article>
+          </div>
+          <div class="workspace-grid">
+            <section class="panel activity-panel" aria-labelledby="activity-title">
+              <div class="panel-head">
+                <div><h2 id="activity-title">Action activity</h2><p>Open an action to see its run details.</p></div>
+                <select id="action-status" aria-label="Filter actions by status">
+                  <option value="">All statuses</option><option value="QUEUED">Queued</option><option value="SCHEDULED">Scheduled</option>
+                  <option value="PREPARING">Preparing</option><option value="PROCESSING">Processing</option>
+                  <option value="COMPLETED">Completed</option><option value="COMPLETED_WITH_ERRORS">Completed with errors</option><option value="FAILED">Failed</option>
+                </select>
+              </div>
+              <div class="table-scroll">
+                <table>
+                  <thead><tr><th scope="col">Action</th><th scope="col">Status</th><th scope="col">Progress</th><th scope="col">Created</th></tr></thead>
+                  <tbody id="action-rows"></tbody>
+                </table>
+              </div>
+              <div class="panel-foot"><span id="action-page-label">Loading actions</span><div class="pagination"><button id="actions-prev" class="button compact" disabled>Previous</button><button id="actions-next" class="button compact" disabled>Next <span aria-hidden="true">→</span></button></div></div>
+            </section>
+            <div class="detail-column">
+              <section class="panel" aria-labelledby="detail-title">
+                <div class="panel-head detail-head"><div><h2 id="detail-title">Run details</h2><p id="detail-id">Select an action</p></div><button id="copy-id" class="button compact" disabled>Copy ID</button></div>
+                <div id="detail-content" class="detail-body"><p class="empty-detail">Select a row to monitor its progress and outcomes.</p></div>
+              </section>
+              <section class="panel quota-panel" aria-labelledby="quota-title">
+                <div class="quota-heading"><h2 id="quota-title">Account rate limit</h2><strong id="quota-usage">—</strong></div>
+                <progress class="progress quota-progress" id="quota-bar" max="100" value="0" aria-label="Rate limit usage"></progress>
+                <p id="quota-hint">Waiting for quota data.</p>
+              </section>
+            </div>
+            <section class="panel log-panel" aria-labelledby="log-title">
+            <div class="panel-head">
+              <div><h2 id="log-title">Entity logs</h2><p id="log-caption">Select an action to inspect individual outcomes.</p></div>
+              <select id="log-status" aria-label="Filter logs by status" disabled>
+                <option value="">All outcomes</option><option value="SUCCESS">Success</option><option value="FAILED">Failed</option>
+                <option value="SKIPPED">Skipped</option><option value="PENDING">Pending</option>
+              </select>
+            </div>
+            <div class="table-scroll"><table class="log-table">
+              <thead><tr><th scope="col">Contact ID</th><th scope="col">Outcome</th><th scope="col">Reason</th><th scope="col">Processed at</th></tr></thead>
+              <tbody id="log-rows"></tbody>
+            </table></div>
+            <div class="panel-foot"><span id="log-page-label">Select an action</span><div class="pagination"><button id="logs-prev" class="button compact" disabled>Previous</button><button id="logs-next" class="button compact" disabled>Next <span aria-hidden="true">→</span></button></div></div>
+            </section>
+          </div>
+        </section>
+
+        <section id="contacts-view" aria-labelledby="contacts-title" hidden>
+          <div class="page-heading">
+            <div><h1 id="contacts-title">Contacts</h1><p>Inspect contact records or select IDs for an update.</p></div>
+            <div class="heading-buttons"><button type="button" class="button secondary" id="refresh-contacts"><span aria-hidden="true">↻</span> Refresh</button>
+              <button type="button" class="button primary" id="update-selected" disabled>Update selected <span id="selection-tally">0</span></button></div>
+          </div>
+          <section class="panel" aria-labelledby="records-title">
+            <div class="panel-head"><div><h2 id="records-title">Contact records</h2><p>Selection stays available across pages.</p></div><button type="button" class="button compact" id="clear-selection" disabled>Clear selection</button></div>
+            <div class="table-scroll"><table class="contacts-table">
+              <thead><tr><th scope="col"><input type="checkbox" id="select-page" aria-label="Select this page" disabled></th><th scope="col">Contact</th><th scope="col">Email</th><th scope="col">Age</th><th scope="col">Status</th></tr></thead>
+              <tbody id="contact-rows"></tbody>
+            </table></div>
+            <div class="panel-foot"><span id="contact-page-label">Loading contacts</span><div class="pagination"><button id="contacts-prev" class="button compact" disabled>Previous</button><button id="contacts-next" class="button compact" disabled>Next <span aria-hidden="true">→</span></button></div></div>
+          </section>
+        </section>
+      </div>
+    </main>
+  </div>
+
+  <dialog id="action-dialog" aria-labelledby="new-title">
+    <form id="action-form">
+      <div class="dialog-head"><div><h2 id="new-title">New bulk update</h2><p>Choose contacts and the fields to change.</p></div><button type="button" class="close-button" data-close="action-dialog" aria-label="Close">×</button></div>
+      <div class="dialog-body">
+        <label>Selection method<select id="selection-method"><option value="filter">Filter contacts</option><option value="ids">Contact IDs</option></select></label>
+        <div id="filter-fields" class="form-grid three">
+          <label>Status<select id="filter-status"><option value="">Any status</option><option>ACTIVE</option><option>INACTIVE</option><option>ARCHIVED</option></select></label>
+          <label>Minimum age<input type="number" id="filter-min" min="0" max="130" placeholder="Any"></label>
+          <label>Maximum age<input type="number" id="filter-max" min="0" max="130" placeholder="Any"></label>
+        </div>
+        <p id="all-warning" class="form-note">An empty filter selects every contact in this account.</p>
+        <label id="ids-field" hidden>Contact IDs<textarea id="contact-ids" rows="4" placeholder="Paste IDs separated by commas, spaces, or new lines"></textarea></label>
+        <fieldset>
+          <legend>Changes</legend>
+          <div class="form-grid">
+            <label>Name<input id="new-name" maxlength="120" placeholder="Keep current name"></label>
+            <label>Email<input id="new-email" type="email" maxlength="254" placeholder="Keep current email"></label>
+            <label>Age<input id="new-age" type="number" min="0" max="130" placeholder="Keep current age"></label>
+            <label>Status<select id="new-status"><option value="">Keep current status</option><option>ACTIVE</option><option>INACTIVE</option><option>ARCHIVED</option></select></label>
+          </div>
+          <label class="checkbox-field"><input type="checkbox" id="clear-email"> Clear the email field</label>
+        </fieldset>
+        <label class="checkbox-field"><input type="checkbox" id="dedupe"> Skip contacts with duplicate emails in this selection</label>
+        <label>Schedule for later <span id="schedule-zone" class="input-hint"></span><input type="datetime-local" id="scheduled-for"></label>
+        <p id="form-error" class="notice error" role="alert" hidden></p>
+      </div>
+      <div class="dialog-foot"><button type="button" class="button secondary" data-close="action-dialog">Cancel</button><button id="submit-action" type="submit" class="button primary">Submit bulk update</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="account-dialog" class="small-dialog" aria-labelledby="account-title">
+    <form id="account-form">
+      <div class="dialog-head"><div><h2 id="account-title">Switch account</h2><p>Use a seeded account ID in this local demo.</p></div><button type="button" class="close-button" data-close="account-dialog" aria-label="Close">×</button></div>
+      <div class="dialog-body"><label>Account ID<input id="account-input" required spellcheck="false" autocomplete="off" pattern="[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}"></label><button type="button" class="button compact" id="reset-account">Use demo account</button></div>
+      <div class="dialog-foot"><button type="button" class="button secondary" data-close="account-dialog">Cancel</button><button type="submit" class="button primary">Switch account</button></div>
+    </form>
+  </dialog>
+</body>
+</html>

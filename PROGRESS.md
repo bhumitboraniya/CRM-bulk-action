@@ -1,0 +1,9 @@
+# Progress
+
+- M0–M3 passed against isolated PostgreSQL 16.16 and Redis 7.4.9 on Windows. The final clean run installed the patched lockfile, applied both migrations, passed lint/typecheck/build and all 3 unit and 15 integration tests, and seeded 100 synthetic contacts.
+- The review reproduced an oversized request returning 500 and a database check that accepted inconsistent counters. The final tests passed the 413 response and SQL constraint checks. The patched production dependency audit reported zero advisories.
+- M4 ran 12 standard-cap benchmark samples at 2k/10k contacts and a separate two-sample 100k higher-cap run. All 14 runs reconciled with zero failed or skipped entities. Both workers committed batches in every two-worker sample. Results and limitations are in [BENCHMARK.md](BENCHMARK.md).
+- Local submission files exist for Postman, README, architecture diagrams, Loom script, interview notes and draft email. The final Newman run passed 40 assertions across 20 requests. Docker Compose config validates. Docker container build and startup are unavailable on this host.
+- M5 SSE progress passed both targeted and final integration tests. Cancellation, linked failed-item retry, dry run and metrics are omitted to keep the audited release scope.
+- M6 passed the native clean runtime, full regression, live Postman, demo, graceful exit, benchmark smoke and artifact checks. The source workspace has no Git metadata. Git ignore policy passed in a temporary clean copy with matching source hashes. Local engineering is complete. Candidate-only publication and recording steps are in [SUBMISSION_CHECKLIST.md](SUBMISSION_CHECKLIST.md).
+- December 6 follow-up. Added and verified an opt-in local dashboard for action submission, progress, batch and quota diagnostics, outcome logs, and contact selection. Enabled it on the workstation demo while preserving the default API-only setup.
