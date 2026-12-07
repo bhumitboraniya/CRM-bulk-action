@@ -8,3 +8,21 @@ coverage/
 .env.*
 !.env.example
 *.log
+
+# Local planning, recording, and submission notes
+/AGENTS.md
+/ANTIGRAVITY_REVIEW.md
+/DECISIONS.md
+/FINAL_REPORT.md
+/IMPLEMENTATION_PLAN.md
+/INTERVIEW_GUIDE.md
+/LOOM_SCRIPT.md
+/PROGRESS.md
+/README_LOOM_PITCH.md
+/REQUIREMENTS.md
+/RUN_TO_COMPLETION.md
+/SELF_REVIEW.md
+/START_CODEX.md
+/SUBMISSION_CHECKLIST.md
+/SUBMISSION_EMAIL.md
+/VERIFICATION.md

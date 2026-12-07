@@ -169,7 +169,7 @@ npm run test:integration
 npm run benchmark -- --sizes=2000,10000 --workers=1,2 --samples=3
 ```
 
-Run integration tests and benchmarks against a dedicated migrated PostgreSQL database and Redis instance. Build before running assertions. The benchmark launches its own API and workers and uses fresh synthetic account fixtures. See [benchmark results and methodology](BENCHMARK.md) and [verification evidence](VERIFICATION.md).
+Run integration tests and benchmarks against a dedicated migrated PostgreSQL database and Redis instance. Build before running assertions. The benchmark launches its own API and workers and uses fresh synthetic account fixtures. See [benchmark results and methodology](BENCHMARK.md) and the [backend and Docker Compose verification run](https://github.com/bhumitboraniya/CRM-bulk-action/actions/runs/47812297966).
 
 To extend the engine, implement an `EntityAdapter` for allowlisted filter validation and account-scoped SQL that yields `entity_id` and a nullable `dedupe_key`. Implement an `ActionHandler` that validates its changes and returns the updated IDs from a bounded batch, using the transaction and account ID provided. Register the pair in the shared composition in [src/contact.ts](src/contact.ts). The [registry contracts](src/registry.ts) separate entity logic from dispatch, retries and progress accounting. A synthetic handler and adapter registration are exercised in [test/unit.test.js](test/unit.test.js).
 
