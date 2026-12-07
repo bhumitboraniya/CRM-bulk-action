@@ -75,7 +75,7 @@ jobs:
           docker compose up --detach --no-build api worker
       - name: Verify the API, dashboard, and worker
         run: |
-          curl --fail --silent --show-error --retry 30 --retry-connrefused --retry-delay 2 --retry-max-time 60 --max-time 5 http://127.0.0.1:3000/health
+          curl --fail --silent --show-error --retry 30 --retry-all-errors --retry-delay 2 --retry-max-time 60 --max-time 5 http://127.0.0.1:3000/health
           curl --fail --silent --show-error --output /dev/null --max-time 5 http://127.0.0.1:3000/dashboard/
           docker compose exec -T api npm run seed -- --count=100
           docker compose exec -T api npm run demo
